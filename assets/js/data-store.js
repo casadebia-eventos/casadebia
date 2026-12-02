@@ -440,11 +440,16 @@
     } catch { return false; }
   };
 
+  // Status que seguram a data no calendário (igual à agenda pública)
+  const OCCUPYING_STATUSES = ['aguardando', 'parcial', 'pago', 'concluido'];
+
   // Retorna mapa { 'YYYY-MM-DD': { status: 'occupied'|'blocked', info: string } }
   const getDateAvailability = () => {
     const map = {};
+    // Só ocupa a data quem já fechou (pagou ou está aguardando pagamento).
+    // Orçamento "Pendente" (só montou no site) NÃO segura a data.
     loadOrders().forEach(o => {
-      if (o.eventDate) {
+      if (o.eventDate && OCCUPYING_STATUSES.includes(o.status)) {
         map[o.eventDate] = { status: 'occupied', info: o.customerName || 'Evento reservado' };
       }
     });
@@ -533,6 +538,7 @@
     addBlockedDate,
     removeBlockedDate,
     getDateAvailability,
+    OCCUPYING_STATUSES,
     loadNotes,
     saveNote,
     updateNote,

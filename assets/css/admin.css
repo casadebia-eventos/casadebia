@@ -1421,3 +1421,6 @@ img, video, iframe { max-width: 100%; }
   }
   .media-del { width: 30px; height: 30px; }
 }
+
+/* Data do evento no "Detalhes / gerir": linha própria */
+.event-manage .ev-date-field { grid-column: 1 / -1; }

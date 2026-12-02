@@ -1512,6 +1512,11 @@ window.DataStore.onReady(function () {
         <span><i data-lucide="clock"></i>Recebido ${dateStr}</span>
       </div>
       <div class="event-manage">
+        <div class="admin-field ev-date-field">
+          <label>Data do evento</label>
+          <input type="date" id="evDate" value="${o.eventDate || ''}">
+          ${(o.dateHistory || []).length ? `<span class="help">Data anterior: ${o.dateHistory.map(h => new Date(h.from + 'T00:00:00').toLocaleDateString('pt-BR')).join(', ')}</span>` : ''}
+        </div>
         <div class="admin-field">
           <label>Status do evento</label>
           <select id="evStatus">
@@ -1544,11 +1549,31 @@ window.DataStore.onReady(function () {
       $('#evReceivable').textContent = formatBRL(Math.max(0, (o.total || 0) - paid));
     });
     $('#evSave')?.addEventListener('click', () => {
-      window.DataStore.updateOrder(orderId, {
+      const patch = {
         status: $('#evStatus').value,
         valorPago: Number($('#evPaid').value) || 0
-      });
-      toast('Evento atualizado');
+      };
+      const newDate = $('#evDate')?.value || '';
+      if (newDate && newDate !== o.eventDate) {
+        const fmtBR = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR');
+        const occ = window.DataStore.OCCUPYING_STATUSES || ['aguardando', 'parcial', 'pago', 'concluido'];
+        const clash = window.DataStore.loadOrders().find(x => x.id !== orderId && x.eventDate === newDate && occ.includes(x.status));
+        if (clash) {
+          alert(`O dia ${fmtBR(newDate)} já está reservado para ${clash.customerName || 'outro cliente'}. Escolha outra data.`);
+          return;
+        }
+        const blocked = window.DataStore.loadBlockedDates().find(b => b.date === newDate);
+        if (blocked && !confirm(`O dia ${fmtBR(newDate)} está bloqueado por você${blocked.reason ? ' (' + blocked.reason + ')' : ''}. Mover o evento para essa data mesmo assim?`)) return;
+        if (!confirm(`Mudar a data de ${o.customerName || 'este evento'} de ${o.eventDate ? fmtBR(o.eventDate) : '—'} para ${fmtBR(newDate)}?`)) return;
+        const months = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+        const [y, m, d] = newDate.split('-').map(Number);
+        patch.eventDate = newDate;
+        patch.dateHistory = (o.dateHistory || []).concat([{ from: o.eventDate || '', to: newDate, at: new Date().toISOString() }]);
+        if (o.message) patch.message = o.message.replace(/(📅 \*Evento:\* ).*/, `$1${d} de ${months[m - 1]} de ${y}`);
+        if (o.state) patch.state = Object.assign({}, o.state, { date: newDate });
+      }
+      window.DataStore.updateOrder(orderId, patch);
+      toast(patch.eventDate ? 'Data do evento alterada' : 'Evento atualizado');
       closeEventModal();
       refreshAfterOrderChange();
     });
